@@ -62,11 +62,15 @@ def run_reconciliation(tms_df: pd.DataFrame, bank_df: pd.DataFrame) -> pd.DataFr
 
 def mask_sensitive_fields(row: dict) -> dict:
     """Data-Handling Control: 发给外部 LLM 前强制脱敏账号，只保留后 4 位。"""
-    raw_acct = str(row.get("account_no_tms") or row.get("account_no_bank") or "UNKNOWN")
+    acct_tms = row.get("account_no_tms")
+    acct_bank = row.get("account_no_bank")
+    raw_acct = str(acct_tms if pd.notna(acct_tms) else (acct_bank if pd.notna(acct_bank) else "UNKNOWN"))
     masked_acct = f"***{raw_acct[-4:]}" if len(raw_acct) >= 4 else "***"
+
+    acct_type = row.get("account_type")
     return {
         "reference": row.get("reference"),
-        "account_type": row.get("account_type") or "CHECK_ACCOUNT_MAPPING",
+        "account_type": acct_type if pd.notna(acct_type) else "CHECK_ACCOUNT_MAPPING",
         "masked_account": masked_acct,
         "currency": row.get("currency"),
         "tms_amount": row.get("tms_amount"),
