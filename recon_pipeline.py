@@ -24,12 +24,7 @@ def detect_tms_duplicates(conn: sqlite3.Connection) -> pd.DataFrame:
     需要返回的列：reference, dup_count, total_amount
     提示：用 GROUP BY reference 和 HAVING COUNT(*) > 1
     """
-    query = """
-        SELECT reference, COUNT(*) AS dup_count, SUM(amount) AS total_amount
-        FROM tms_cash_movements
-        GROUP BY reference
-        HAVING COUNT(*) > 1
-    """
+    query = """Detect duplicate references in TMS prior to reconciliation."""
     return pd.read_sql_query(query, conn)
 
 
@@ -56,8 +51,7 @@ def run_reconciliation(tms_df: pd.DataFrame, bank_df: pd.DataFrame) -> pd.DataFr
     merged["bank_amount"] = merged["bank_amount"].fillna(0.0)
     merged["diff"] = (merged["tms_amount"] - merged["bank_amount"]).round(2)
 
-    # TODO 3 正确写法：
-    breaks = merged[
+    # Flag one-sided breaks, amount variances beyond tolerance, and duplicate postings    breaks = merged[
         (merged["_merge"] != "both") |
         (merged["diff"].abs() > TOLERANCE) |
         (merged["tms_count"].fillna(0) > 1)
