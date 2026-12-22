@@ -19,12 +19,16 @@ def get_readonly_tms_connection(db_path: Path) -> sqlite3.Connection:
 
 def detect_tms_duplicates(conn: sqlite3.Connection) -> pd.DataFrame:
     """
-    TODO 1 (SQL 查重):
-    写一条 SQL，从 tms_cash_movements 表里找出出现次数 > 1 的重复 reference。
-    需要返回的列：reference, dup_count, total_amount
-    提示：用 GROUP BY reference 和 HAVING COUNT(*) > 1
+Detect duplicate references in TMS prior to reconciliation.
     """
-    query = """Detect duplicate references in TMS prior to reconciliation."""
+    query = """SELECT
+        reference,
+        COUNT(*) AS dup_count,
+        ROUND(SUM(amount), 2) AS total_amount
+    FROM tms_cash_movements
+    GROUP BY reference
+    HAVING COUNT(*) > 1
+    ORDER BY dup_count DESC, reference;"""
     return pd.read_sql_query(query, conn)
 
 
@@ -51,7 +55,8 @@ def run_reconciliation(tms_df: pd.DataFrame, bank_df: pd.DataFrame) -> pd.DataFr
     merged["bank_amount"] = merged["bank_amount"].fillna(0.0)
     merged["diff"] = (merged["tms_amount"] - merged["bank_amount"]).round(2)
 
-    # Flag one-sided breaks, amount variances beyond tolerance, and duplicate postings    breaks = merged[
+    # Flag one-sided breaks, amount variances beyond tolerance, and duplicate postings    
+    breaks = merged[
         (merged["_merge"] != "both") |
         (merged["diff"].abs() > TOLERANCE) |
         (merged["tms_count"].fillna(0) > 1)
